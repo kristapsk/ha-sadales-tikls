@@ -24,6 +24,10 @@ class SadalesTiklsApiAuthError(SadalesTiklsApiError):
     pass
 
 
+class SadalesTiklsDataPending(SadalesTiklsApiError):
+    pass
+
+
 def _clean(value: str) -> str:
     return value.strip().replace("\u00a0", "").replace("\u200b", "").replace("\ufeff", "")
 
@@ -75,7 +79,10 @@ class SadalesTiklsApiClient:
                         continue
 
                     payload = await resp.json(content_type=None)
-                    return self._normalize_payload(payload, url)
+                    data = self._normalize_payload(payload, url)
+                    data["consumption_date"] = yesterday.date().isoformat()
+                    data["data_pending"] = False
+                    return data
 
             except aiohttp.ClientError as err:
                 other_errors.append(f"{url} -> {type(err).__name__}: {err}")
@@ -98,14 +105,14 @@ class SadalesTiklsApiClient:
         rows = meter.get("cList") or []
 
         if not rows:
-            raise SadalesTiklsApiError(
+            raise SadalesTiklsDataPending(
                 f"No consumption rows returned by API from {source_url} "
                 f"for mpNr={obj.get('mpNr')} mNr={meter.get('mNr', self.m_nr)}"
             )
 
         # there can be 23/25 hours in a day due to daylight saving time changes
         if len(rows) < 23:
-            raise SadalesTiklsApiError(
+            raise SadalesTiklsDataPending(
                 f"Incomplete consumption rows returned by API: got {len(rows)}, expected at least 23"
             )
 
