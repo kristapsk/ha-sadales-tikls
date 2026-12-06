@@ -76,3 +76,11 @@ class SadalesTiklsSensor(CoordinatorEntity[SadalesTiklsCoordinator], SensorEntit
     @property
     def native_value(self) -> Any:
         return self.entity_description.value_fn(self.coordinator.data or {})
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.coordinator.data or {}
+        return {
+            "consumption_date": data.get("consumption_date"),
+            "data_pending": data.get("data_pending", False),
+        }
